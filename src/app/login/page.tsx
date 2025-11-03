@@ -1,16 +1,30 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from 'next/navigation';
 import { Lock, Mail } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 
 export default function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const { login } = useAuth();
+    const router = useRouter();
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        console.log("Login data:", { email, password });
-        // TODO: sambungkan ke backend API
+        setError('');
+        setLoading(true);
+        try {
+            await login(email, password);
+            router.push('/dashboard');
+        } catch (err: any) {
+            setError(err.message || 'Login failed');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -18,8 +32,8 @@ export default function LoginPage() {
             <div className="w-full max-w-md bg-white/90 backdrop-blur-sm p-8 rounded-2xl shadow-xl border border-gray-100">
                 {/* Logo / Title */}
                 <div className="text-center mb-6">
-                    <div className="w-14 h-14 mx-auto flex items-center justify-center rounded-full bg-blue-600 text-white font-bold text-xl shadow-md">
-                        B
+                    <div className="w-14 h-14 mx-auto flex items-center justify-center text-white font-bold text-xl">
+                        <img src="/images/Lumbung1.png" alt="Lumbung" />
                     </div>
                     <h2 className="text-2xl font-bold text-gray-800 mt-3">Lumbung Admin</h2>
                     <p className="text-sm text-gray-500">Sign in to your account</p>
@@ -62,9 +76,10 @@ export default function LoginPage() {
                     {/* Submit */}
                     <button
                         type="submit"
+                        disabled={loading}
                         className="w-full bg-blue-600 hover:bg-blue-700 transition text-white font-medium py-2 rounded-md shadow-md hover:shadow-lg"
                     >
-                        Sign In
+                        {loading ? 'Signing In...' : 'Sign In'}
                     </button>
                 </form>
 

@@ -1,6 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
+// @ts-ignore
+import "@uiw/react-md-editor/markdown-editor.css";
+// @ts-ignore
+import "@uiw/react-markdown-preview/markdown.css";
+
+const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
 
 const categories = [
     "Drone Application",
@@ -19,10 +26,10 @@ export default function ArticleForm({ onSuccess }: { onSuccess: () => void }) {
         content: "",
         author: "",
         categories: [] as string[],
-        images: [] as File[],
+        image: [] as File[],
     });
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setForm({ ...form, [e.target.name]: e.target.value });
     };
 
@@ -40,8 +47,8 @@ export default function ArticleForm({ onSuccess }: { onSuccess: () => void }) {
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files) {
-            const files = Array.from(e.target.files).slice(0, 2); // max 2 images
-            setForm({ ...form, images: files });
+            const files = Array.from(e.target.files).slice(0, 2); // max 2 image
+            setForm({ ...form, image: files });
         }
     };
 
@@ -49,19 +56,43 @@ export default function ArticleForm({ onSuccess }: { onSuccess: () => void }) {
         e.preventDefault();
         setLoading(true);
 
-        console.log("New Article:", form);
+        const formData = new FormData();
+        formData.append("article_title", form.title);
+        formData.append("content", form.content);
+        formData.append("author", form.author);
+        formData.append("categories", form.categories.join(","));
 
-        setTimeout(() => {
-            setLoading(false);
+        form.image.forEach((file) => {
+            formData.append("image[]", file);
+        });
+
+        try {
+            const res = await fetch("http://localhost:8000/api/articles", {
+                method: "POST",
+                body: formData,
+                credentials: "include",
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) throw new Error(data.message);
+
+            alert("Article created successfully!");
+
             setForm({
                 title: "",
                 content: "",
                 author: "",
                 categories: [],
-                images: [],
+                image: [],
             });
+
             onSuccess();
-        }, 1000);
+        } catch (err: any) {
+            alert(err.message || "Failed to save article");
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -83,16 +114,23 @@ export default function ArticleForm({ onSuccess }: { onSuccess: () => void }) {
                 />
             </div>
 
+            {/* 📝 Ganti bagian content jadi Markdown Editor */}
             <div>
                 <label className="block text-sm font-medium text-gray-700">Content</label>
-                <textarea
-                    name="content"
-                    value={form.content}
-                    onChange={handleChange}
-                    rows={6}
-                    className="mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-[#3e5641]"
-                    required
-                />
+                <div data-color-mode="light" className="mt-1">
+                    <MDEditor
+                        value={form.content}
+                        onChange={(v) => setForm({ ...form, content: v || "" })}
+                        height={300}
+                        preview="edit"
+                        style={{
+                            backgroundColor: "#ffffff",
+                            borderRadius: "6px",
+                            border: "1px solid #d1d5db",
+                            fontSize: "0.875rem", // text-sm
+                        }}
+                    />
+                </div>
             </div>
 
             <div>
@@ -127,7 +165,7 @@ export default function ArticleForm({ onSuccess }: { onSuccess: () => void }) {
             </div>
 
             <div>
-                <label className="block text-sm font-medium text-gray-700">Upload Images (max 2)</label>
+                <label className="block text-sm font-medium text-gray-700">Upload image (max 2)</label>
                 <input
                     type="file"
                     accept="image/*"
@@ -135,9 +173,9 @@ export default function ArticleForm({ onSuccess }: { onSuccess: () => void }) {
                     onChange={handleImageChange}
                     className="mt-1"
                 />
-                {form.images.length > 0 && (
+                {form.image.length > 0 && (
                     <p className="text-sm text-gray-500 mt-1">
-                        {form.images.length} file(s) selected
+                        {form.image.length} file(s) selected
                     </p>
                 )}
             </div>

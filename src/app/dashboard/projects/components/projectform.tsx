@@ -11,6 +11,7 @@ export default function ProjectForm({ onSuccess }: { onSuccess: () => void }) {
         goal: "",
         productService: "",
         industry: "",
+        image: [] as File[],
     });
 
     const handleChange = (
@@ -19,15 +20,43 @@ export default function ProjectForm({ onSuccess }: { onSuccess: () => void }) {
         setForm({ ...form, [e.target.name]: e.target.value });
     };
 
+    const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files) {
+            const files = Array.from(e.target.files).slice(0, 2);
+            setForm({ ...form, image: files });
+        }
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
 
-        // TODO: Call Laravel API here
-        console.log("New Project:", form);
+        const formData = new FormData();
+        formData.append("project_title", form.title);
+        formData.append("description", form.description);
+        formData.append("location", form.location);
+        formData.append("project_goal", form.goal);
+        formData.append("product_service", form.productService);
+        formData.append("industry", form.industry);
 
-        setTimeout(() => {
-            setLoading(false);
+        if (form.image && form.image.length > 0) {
+            form.image.forEach((file) => {
+                formData.append("images[]", file);
+            });
+        }
+
+        try {
+            const res = await fetch("http://localhost:8000/api/create-projects", {
+                method: "POST",
+                body: formData,
+                credentials: "include",
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message);
+
+            alert("Project saved successfully!");
+
             setForm({
                 title: "",
                 description: "",
@@ -35,9 +64,15 @@ export default function ProjectForm({ onSuccess }: { onSuccess: () => void }) {
                 goal: "",
                 productService: "",
                 industry: "",
+                image: [],
             });
+
             onSuccess();
-        }, 1000);
+        } catch (err: any) {
+            alert(err.message || "Upload failed");
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -156,6 +191,22 @@ export default function ProjectForm({ onSuccess }: { onSuccess: () => void }) {
                 </div>
             </div>
 
+            <div>
+                <label className="block text-sm font-medium text-gray-700">Upload image (max 2)</label>
+                <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImageChange}
+                    className="mt-1"
+                />
+                {form.image.length > 0 && (
+                    <p className="text-sm text-gray-500 mt-1">
+                        {form.image.length} file(s) selected
+                    </p>
+                )}
+            </div>
+
             <button
                 type="submit"
                 disabled={loading}
@@ -164,5 +215,5 @@ export default function ProjectForm({ onSuccess }: { onSuccess: () => void }) {
                 {loading ? "Saving..." : "Save Project"}
             </button>
         </form>
-    );
-}
+    )
+};
